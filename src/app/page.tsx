@@ -1,5 +1,5 @@
-import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { CadenceApp } from "@/components/CadenceApp";
 
 export default function HomePage() {
-  return <WorkspaceShell />;
+  return <CadenceApp />;
 }
