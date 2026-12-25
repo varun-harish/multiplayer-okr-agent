@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   FlaskConical,
   ShieldAlert,
   ShieldCheck,
@@ -33,6 +36,18 @@ export function TraceInspector({
   onSelectTrace,
   onFeedback,
 }: TraceInspectorProps) {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyTrace = async (trace: EvalTrace) => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(trace, null, 2));
+      setCopiedId(trace.id);
+      setTimeout(() => setCopiedId((cur) => (cur === trace.id ? null : cur)), 1500);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
   const totalTurns = workspace.traces.length;
   const quietTurns = workspace.traces.filter(
     (t) => t.gateDecision === "IGNORE" || t.gateDecision === "WAIT"
@@ -147,6 +162,15 @@ export function TraceInspector({
                 </div>
               </div>
 
+              {trace.providerResponseId && (
+                <div className="mt-1.5 flex items-center justify-between rounded bg-emerald-500/[0.08] px-2 py-0.5 font-mono text-[9.5px] text-emerald-300/90">
+                  <span>live ampersand-v0.1</span>
+                  <span className="truncate pl-2 opacity-80">
+                    {trace.providerResponseId.slice(0, 18)}…
+                  </span>
+                </div>
+              )}
+
               {trace.promptInjectionDetected && (
                 <div className="mt-2 flex items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/15 px-2 py-1 text-[10px] font-medium text-rose-200">
                   <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
@@ -211,9 +235,24 @@ export function TraceInspector({
                 className="mt-2.5 flex items-center justify-between border-t border-white/[0.06] pt-2"
                 onClick={(e) => e.stopPropagation()}
               >
-                <span className="font-mono text-[10px] text-zinc-500">
-                  Label turn for eval replay
-                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyTrace(trace)}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+                  title="Copy trace snapshot JSON"
+                >
+                  {copiedId === trace.id ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span className="text-emerald-300">Copied JSON</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      <span>Copy JSON</span>
+                    </>
+                  )}
+                </button>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"

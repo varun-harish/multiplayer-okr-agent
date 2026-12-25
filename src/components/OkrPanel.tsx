@@ -102,25 +102,59 @@ export function OkrPanel({
   const getMember = (id: MemberId) =>
     workspace.members.find((m) => m.id === id);
 
+  const avgProgress = Math.round(
+    workspace.objective.keyResults.reduce((acc, kr) => acc + kr.progress, 0) /
+      Math.max(1, workspace.objective.keyResults.length)
+  );
+  const driftingCount = workspace.objective.keyResults.filter(
+    (kr) => kr.pace !== "on_track"
+  ).length;
+
   return (
-    <aside className="flex h-full flex-col overflow-hidden border-r border-white/[0.08] bg-[#0e1015]">
+    <aside className="flex h-full flex-col overflow-hidden border-r border-white/[0.08] bg-[#0c0e14]/95">
       {/* Objective Header */}
       <div className="border-b border-white/[0.08] px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-0.5 font-mono text-[10.5px] text-zinc-300">
             <Radio className="h-3 w-3 text-emerald-400" />
             {workspace.objective.quarter} · Living OKRs
           </span>
-          <span className="font-mono text-[11px] text-zinc-500">
-            epoch {workspace.epoch}
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
+              driftingCount === 0
+                ? "bg-emerald-500/15 text-emerald-300"
+                : "bg-amber-500/15 text-amber-300"
+            }`}
+          >
+            {driftingCount === 0
+              ? "All on track"
+              : `${driftingCount} drifting`}
           </span>
         </div>
-        <h2 className="mt-2 text-sm font-semibold leading-snug text-zinc-100">
+        <h2 className="mt-2.5 text-[14px] font-semibold leading-snug tracking-[-0.01em] text-zinc-100">
           {workspace.objective.title}
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-zinc-400">
           {workspace.objective.summary}
         </p>
+
+        {/* Aggregate Objective Health Bar */}
+        <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-2">
+          <div className="flex items-center justify-between text-[10.5px]">
+            <span className="text-zinc-400">Overall Q1 pace</span>
+            <span className="font-mono font-semibold text-zinc-200">
+              {avgProgress}% · e{workspace.epoch}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                driftingCount === 0 ? "bg-emerald-400" : "bg-indigo-400"
+              }`}
+              style={{ width: `${avgProgress}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Key Results List */}
