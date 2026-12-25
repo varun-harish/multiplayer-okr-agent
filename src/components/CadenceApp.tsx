@@ -12,6 +12,7 @@ export function CadenceApp() {
         selectedTraceId,
         onSelectTrace,
         onFeedback,
+        onClose,
       }) => (
         <TraceInspector
           workspace={workspace}
@@ -19,6 +20,7 @@ export function CadenceApp() {
           selectedTraceId={selectedTraceId}
           onSelectTrace={onSelectTrace}
           onFeedback={onFeedback}
+          onClose={onClose}
         />
       )}
     />

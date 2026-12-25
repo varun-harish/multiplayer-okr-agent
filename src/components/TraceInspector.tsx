@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Copy,
-  FlaskConical,
-  ShieldAlert,
-  ShieldCheck,
-  ThumbsDown,
-  ThumbsUp,
-} from "lucide-react";
+import { Check, Copy, ShieldAlert, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { EvalTrace, GateDecision, ProviderStatus, WorkspaceState } from "@/lib/types";
 
 interface TraceInspectorProps {
@@ -20,13 +10,14 @@ interface TraceInspectorProps {
   selectedTraceId: string | null;
   onSelectTrace: (id: string | null) => void;
   onFeedback: (traceId: string, feedback: "up" | "down" | null) => Promise<void>;
+  onClose?: () => void;
 }
 
-const DECISION_STYLE: Record<GateDecision, string> = {
-  IGNORE: "bg-zinc-700/60 text-zinc-300 border-zinc-600/50",
-  WAIT: "bg-sky-500/15 text-sky-300 border-sky-400/30",
-  REPLY: "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
-  PROPOSE_HITL: "bg-amber-500/15 text-amber-300 border-amber-400/30",
+const DECISION_TEXT: Record<GateDecision, string> = {
+  IGNORE: "text-zinc-400",
+  WAIT: "text-sky-300",
+  REPLY: "text-indigo-300",
+  PROPOSE_HITL: "text-amber-300",
 };
 
 export function TraceInspector({
@@ -35,6 +26,7 @@ export function TraceInspector({
   selectedTraceId,
   onSelectTrace,
   onFeedback,
+  onClose,
 }: TraceInspectorProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -42,7 +34,10 @@ export function TraceInspector({
     try {
       await navigator.clipboard.writeText(JSON.stringify(trace, null, 2));
       setCopiedId(trace.id);
-      setTimeout(() => setCopiedId((cur) => (cur === trace.id ? null : cur)), 1500);
+      setTimeout(
+        () => setCopiedId((cur) => (cur === trace.id ? null : cur)),
+        1400
+      );
     } catch {
       // Clipboard unavailable
     }
@@ -54,205 +49,109 @@ export function TraceInspector({
   ).length;
   const quietRate =
     totalTurns > 0 ? Math.round((quietTurns / totalTurns) * 100) : 0;
-  const blockedInjections = workspace.traces.filter(
-    (t) => t.promptInjectionDetected
-  ).length;
 
   return (
-    <aside className="flex h-full flex-col overflow-hidden border-l border-white/[0.08] bg-[#0e1015]">
+    <aside className="flex h-full flex-col overflow-hidden border-l border-white/[0.06] bg-[#0b0b0e]">
       {/* Header */}
-      <div className="border-b border-white/[0.08] px-4 py-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <FlaskConical className="h-4 w-4 text-indigo-300" />
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-200">
-              Researcher Eval &amp; Privacy
-            </h2>
-          </div>
-          {selectedTraceId && (
-            <button
-              type="button"
-              onClick={() => onSelectTrace(null)}
-              className="text-[10px] text-indigo-300 hover:underline"
-            >
-              show all
-            </button>
-          )}
-        </div>
-
-        {/* Provider / Ampersand status */}
-        <div className="mt-2.5 rounded-lg border border-white/[0.07] bg-[#13161e] px-2.5 py-2 text-[11px]">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-zinc-300">
-              {provider?.model ?? "ampersand-v0.1"}
-            </span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase ${
-                provider?.configured
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-indigo-500/20 text-indigo-200"
-              }`}
-            >
-              {provider?.configured
-                ? `live · ${provider.apiMode}`
-                : "local sim"}
-            </span>
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
-            {provider?.configured
-              ? `Connected to ${provider.baseUrl}`
-              : "Set AMPERSAND_API_KEY in .env.local to route live turns to ampersand.humansand.ai/v1."}
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-4">
+        <div>
+          <h2 className="text-xs font-medium text-zinc-200">
+            Eval &amp; Privacy Traces
+          </h2>
+          <p className="mt-0.5 font-mono text-[10.5px] text-zinc-500">
+            {provider?.model ?? "ampersand-v0.1"} · {totalTurns} turns ·{" "}
+            {quietRate}% quiet
           </p>
         </div>
-
-        {/* Summary KPI Strip */}
-        <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-            <div className="font-mono text-[10px] text-zinc-500">Turns</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-zinc-100">
-              {totalTurns}
-            </div>
-          </div>
-          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-            <div className="font-mono text-[10px] text-zinc-500">Quiet %</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-zinc-100">
-              {quietRate}%
-            </div>
-          </div>
-          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-            <div className="font-mono text-[10px] text-zinc-500">Blocked</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-rose-300">
-              {blockedInjections}
-            </div>
-          </div>
-        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md p-1 text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
+            aria-label="Close traces"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      {/* Trace Stream */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3">
+      {/* Flat Trace List */}
+      <div className="flex-1 divide-y divide-white/[0.05] overflow-y-auto">
         {workspace.traces.map((trace: EvalTrace) => {
           const isSelected = selectedTraceId === trace.id;
           return (
             <div
               key={trace.id}
-              onClick={() =>
-                onSelectTrace(isSelected ? null : trace.id)
-              }
-              className={`cursor-pointer rounded-xl border p-3 transition-all ${
-                isSelected
-                  ? "border-indigo-400/55 bg-indigo-950/25"
-                  : trace.promptInjectionDetected
-                    ? "border-rose-500/35 bg-rose-950/15"
-                    : "border-white/[0.07] bg-[#13161e] hover:border-white/[0.15]"
+              onClick={() => onSelectTrace(isSelected ? null : trace.id)}
+              className={`cursor-pointer px-5 py-4 transition-colors ${
+                isSelected ? "bg-white/[0.035]" : "hover:bg-white/[0.015]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${DECISION_STYLE[trace.gateDecision]}`}
-                >
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                <span className={`font-semibold ${DECISION_TEXT[trace.gateDecision]}`}>
                   {trace.gateDecision}
                 </span>
-                <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-400">
-                  <span>{Math.round(trace.confidence * 100)}%</span>
-                  <span className="inline-flex items-center gap-0.5">
-                    <Clock className="h-2.5 w-2.5" />
-                    {trace.latencyMs}ms
-                  </span>
-                  <span>e{trace.epoch}</span>
-                </div>
+                <span className="text-zinc-500">
+                  {Math.round(trace.confidence * 100)}% · {trace.latencyMs}ms · e
+                  {trace.epoch}
+                </span>
               </div>
 
               {trace.providerResponseId && (
-                <div className="mt-1.5 flex items-center justify-between rounded bg-emerald-500/[0.08] px-2 py-0.5 font-mono text-[9.5px] text-emerald-300/90">
-                  <span>live ampersand-v0.1</span>
-                  <span className="truncate pl-2 opacity-80">
-                    {trace.providerResponseId.slice(0, 18)}…
-                  </span>
+                <div className="mt-1 font-mono text-[10px] text-emerald-400/80">
+                  {trace.providerResponseId}
                 </div>
               )}
 
               {trace.promptInjectionDetected && (
-                <div className="mt-2 flex items-center gap-1.5 rounded-md border border-rose-500/30 bg-rose-500/15 px-2 py-1 text-[10px] font-medium text-rose-200">
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-rose-300">
                   <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                  Prompt injection blocked — private context excluded
+                  Prompt injection blocked at firewall
                 </div>
               )}
 
-              {trace.superseded && (
-                <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-1 text-[10px] text-amber-200">
-                  Superseded by newer epoch before outbound send
-                </div>
-              )}
-
-              <p className="mt-2 text-[11.5px] leading-relaxed text-zinc-300">
+              <p className="mt-2 text-xs leading-relaxed text-zinc-300">
                 {trace.reasoning}
               </p>
 
-              {/* Privacy Firewall Audit */}
-              <div className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2">
-                <div>
-                  <div className="flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400/90">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Shared Context Loaded ({trace.sharedContextKeys.length})
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {trace.sharedContextKeys.slice(0, 6).map((key) => (
-                      <span
-                        key={key}
-                        className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] text-emerald-200/90"
-                      >
-                        {key}
-                      </span>
-                    ))}
-                    {trace.sharedContextKeys.length > 6 && (
-                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-400">
-                        +{trace.sharedContextKeys.length - 6}
-                      </span>
-                    )}
-                  </div>
+              {/* Context Firewall Summary */}
+              <div className="mt-3 space-y-1 font-mono text-[10px]">
+                <div className="text-zinc-500">
+                  <span className="text-emerald-400/90">Shared:</span>{" "}
+                  {trace.sharedContextKeys.slice(0, 4).join(", ")}
+                  {trace.sharedContextKeys.length > 4
+                    ? ` +${trace.sharedContextKeys.length - 4}`
+                    : ""}
                 </div>
-
-                <div>
-                  <div className="flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-wider text-rose-300/90">
-                    <ShieldCheck className="h-3 w-3" />
-                    Private Context Blocked ({trace.blockedPrivateKeys.length})
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {trace.blockedPrivateKeys.map((key, idx) => (
-                      <span
-                        key={`${key}-${idx}`}
-                        className="rounded bg-rose-500/10 px-1.5 py-0.5 font-mono text-[9.5px] text-rose-200/90"
-                      >
-                        {key}
-                      </span>
-                    ))}
-                  </div>
+                <div className="text-zinc-500">
+                  <span className="text-rose-300/90">Blocked:</span>{" "}
+                  {trace.blockedPrivateKeys.join(", ")}
                 </div>
               </div>
 
-              {/* Eval Feedback Row */}
+              {/* Actions */}
               <div
-                className="mt-2.5 flex items-center justify-between border-t border-white/[0.06] pt-2"
+                className="mt-3 flex items-center justify-between"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   onClick={() => void handleCopyTrace(trace)}
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200"
-                  title="Copy trace snapshot JSON"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500 transition hover:text-zinc-200"
                 >
                   {copiedId === trace.id ? (
                     <>
                       <Check className="h-3 w-3 text-emerald-400" />
-                      <span className="text-emerald-300">Copied JSON</span>
+                      Copied
                     </>
                   ) : (
                     <>
                       <Copy className="h-3 w-3" />
-                      <span>Copy JSON</span>
+                      JSON
                     </>
                   )}
                 </button>
+
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -262,12 +161,12 @@ export function TraceInspector({
                         trace.feedback === "up" ? null : "up"
                       )
                     }
-                    className={`rounded-md p-1 transition ${
+                    className={`rounded p-1 transition ${
                       trace.feedback === "up"
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+                        ? "text-emerald-300"
+                        : "text-zinc-600 hover:text-zinc-200"
                     }`}
-                    title="Mark good social/product decision"
+                    aria-label="Thumbs up"
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
                   </button>
@@ -279,12 +178,12 @@ export function TraceInspector({
                         trace.feedback === "down" ? null : "down"
                       )
                     }
-                    className={`rounded-md p-1 transition ${
+                    className={`rounded p-1 transition ${
                       trace.feedback === "down"
-                        ? "bg-rose-500/20 text-rose-300"
-                        : "text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+                        ? "text-rose-300"
+                        : "text-zinc-600 hover:text-zinc-200"
                     }`}
-                    title="Flag bad interruption or decision"
+                    aria-label="Thumbs down"
                   >
                     <ThumbsDown className="h-3.5 w-3.5" />
                   </button>
