@@ -80,6 +80,39 @@ export function hydrateSharedStateIfBehind(
     if (Array.isArray(clientSnapshot.approvals)) ws.approvals = clientSnapshot.approvals;
     if (Array.isArray(clientSnapshot.traces)) ws.traces = clientSnapshot.traces;
     ws.epoch = clientSnapshot.epoch;
+    return;
+  }
+
+  // Even at equal epoch, merge approval sign-offs so a warm peer container never drops a partial approval
+  if (
+    clientSnapshot.epoch === ws.epoch &&
+    Array.isArray(clientSnapshot.approvals)
+  ) {
+    for (const incoming of clientSnapshot.approvals) {
+      const existing = ws.approvals.find((a) => a.id === incoming.id);
+      if (!existing) {
+        ws.approvals.unshift(incoming);
+      } else {
+        for (const id of incoming.approvedByIds) {
+          if (!existing.approvedByIds.includes(id)) {
+            existing.approvedByIds.push(id);
+          }
+        }
+        for (const id of incoming.rejectedByIds) {
+          if (!existing.rejectedByIds.includes(id)) {
+            existing.rejectedByIds.push(id);
+          }
+        }
+        if (
+          existing.status === "pending" &&
+          (incoming.status === "partial" ||
+            incoming.status === "executed" ||
+            incoming.status === "rejected")
+        ) {
+          existing.status = incoming.status;
+        }
+      }
+    }
   }
 }
 
@@ -199,6 +232,7 @@ export function commitAgentTurn(input: {
     ws.messages.push(createdMessage);
   }
 
+  ws.epoch += 1;
   ws.traces.unshift(input.trace);
   broadcast();
 
@@ -225,6 +259,7 @@ export function resolveApproval(input: {
     Date.now() > new Date(approval.expiresAt).getTime()
   ) {
     approval.status = "expired";
+    ws.epoch += 1;
     broadcast();
     return {
       ok: false,
@@ -261,6 +296,7 @@ export function resolveApproval(input: {
       approval.rejectedByIds.push(input.actorId);
     }
     approval.status = "rejected";
+    ws.epoch += 1;
     ws.messages.push({
       id: `msg-${crypto.randomUUID().slice(0, 8)}`,
       epoch: ws.epoch,
@@ -285,6 +321,7 @@ export function resolveApproval(input: {
 
   if (!allApproved) {
     approval.status = "partial";
+    ws.epoch += 1;
     broadcast();
     return { ok: true, approval, executedNow: false };
   }
@@ -294,6 +331,7 @@ export function resolveApproval(input: {
   applyOkrMutation(ws, approval);
   approval.status = "executed";
   approval.executedAt = new Date().toISOString();
+  ws.epoch += 1;
 
   const approverNames = approval.approvedByIds
     .map((id) => ws.members.find((m) => m.id === id)?.firstName ?? id)

@@ -123,7 +123,7 @@ export function WorkspaceShell({
     setProvider(data.provider);
     setWorkspace((prev) => {
       if (!prev) return data.workspace;
-      if (prev.epoch > data.workspace.epoch) {
+      if (prev.epoch >= data.workspace.epoch) {
         return { ...prev, privateNotes: data.workspace.privateNotes };
       }
       return data.workspace;
@@ -141,7 +141,7 @@ export function WorkspaceShell({
         const next = JSON.parse(event.data) as WorkspaceState;
         setWorkspace((prev) => {
           if (!prev) return next;
-          if (prev.epoch > next.epoch) {
+          if (prev.epoch >= next.epoch) {
             return { ...prev, privateNotes: next.privateNotes };
           }
           return next;
