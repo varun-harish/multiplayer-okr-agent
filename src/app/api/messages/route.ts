@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runAgentTurn } from "@/lib/agent-harness";
-import { parseMemberId } from "@/lib/sanitize";
-import { appendHumanMessage } from "@/lib/store";
+import { parseMemberId, sanitizeWorkspaceForMember } from "@/lib/sanitize";
+import {
+  appendHumanMessage,
+  getWorkspace,
+  hydrateSharedStateIfBehind,
+} from "@/lib/store";
+import { WorkspaceState } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     senderId?: string;
+    viewerId?: string;
     body?: string;
     clientMessageId?: string;
     skipAgent?: boolean;
+    clientSnapshot?: Partial<WorkspaceState>;
   } | null;
 
   if (!body || !body.body || !body.body.trim()) {
@@ -20,7 +27,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  hydrateSharedStateIfBehind(body.clientSnapshot);
+
   const senderId = parseMemberId(body.senderId);
+  const viewerId = parseMemberId(body.viewerId ?? body.senderId);
   const appended = appendHumanMessage({
     senderId,
     body: body.body,
@@ -31,6 +41,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       message: appended.message,
       deduplicated: appended.deduplicated,
+      workspace: sanitizeWorkspaceForMember(getWorkspace(), viewerId),
     });
   }
 
@@ -44,5 +55,6 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     message: appended.message,
     agentTurn,
+    workspace: sanitizeWorkspaceForMember(getWorkspace(), viewerId),
   });
 }

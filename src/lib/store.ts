@@ -63,6 +63,26 @@ export function resetWorkspace(): WorkspaceState {
   return container.workspace;
 }
 
+/**
+ * Serverless cold-start resilience:
+ * If a stateless container boots fresh (lower epoch than the active browser session),
+ * re-hydrate shared room state (messages, objective, approvals, traces) while strictly
+ * preserving server-owned private notes so client state can never alter privacy boundaries.
+ */
+export function hydrateSharedStateIfBehind(
+  clientSnapshot?: Partial<WorkspaceState> | null
+): void {
+  if (!clientSnapshot || typeof clientSnapshot.epoch !== "number") return;
+  const ws = getWorkspace();
+  if (clientSnapshot.epoch > ws.epoch) {
+    if (clientSnapshot.objective) ws.objective = clientSnapshot.objective;
+    if (Array.isArray(clientSnapshot.messages)) ws.messages = clientSnapshot.messages;
+    if (Array.isArray(clientSnapshot.approvals)) ws.approvals = clientSnapshot.approvals;
+    if (Array.isArray(clientSnapshot.traces)) ws.traces = clientSnapshot.traces;
+    ws.epoch = clientSnapshot.epoch;
+  }
+}
+
 export function appendHumanMessage(input: {
   senderId: MemberId;
   body: string;

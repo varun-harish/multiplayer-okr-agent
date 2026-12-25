@@ -129,6 +129,7 @@ export interface EvalTrace {
   triggerSenderId: MemberId;
   modelUsed: string;
   providerMode: ProviderMode;
+  providerResponseId?: string;
   gateDecision: GateDecision;
   confidence: number;
   reasoning: string;
@@ -159,6 +160,6 @@ export interface ProviderStatus {
   mode: ProviderMode;
   model: string;
   baseUrl: string;
-  apiMode: "sessions" | "chat";
+  apiMode: "responses" | "chat";
   configured: boolean;
 }

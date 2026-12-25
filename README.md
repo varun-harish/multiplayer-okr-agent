@@ -72,8 +72,8 @@ Out of the box, Cadence runs in **Local Simulation Mode** so every scenario work
 AMPERSAND_API_KEY=your_ampersand_api_key
 AMPERSAND_BASE_URL=https://ampersand.humansand.ai/v1
 AMPERSAND_MODEL=ampersand-v0.1
-# Use "sessions" for OpenAI-Beta: agents=v1, or "chat" for OpenAI-compatible gateways
-AMPERSAND_API_MODE=sessions
+# "responses" uses /v1/responses (recommended), or "chat" for OpenAI-compatible gateways
+AMPERSAND_API_MODE=responses
 ```
 
 ### Guided Demo Scenarios (Built into the Composer)

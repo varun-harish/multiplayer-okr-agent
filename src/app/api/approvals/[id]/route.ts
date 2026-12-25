@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseMemberId } from "@/lib/sanitize";
-import { resolveApproval } from "@/lib/store";
+import { parseMemberId, sanitizeWorkspaceForMember } from "@/lib/sanitize";
+import {
+  getWorkspace,
+  hydrateSharedStateIfBehind,
+  resolveApproval,
+} from "@/lib/store";
+import { WorkspaceState } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +17,7 @@ export async function POST(
   const body = (await req.json().catch(() => null)) as {
     actorId?: string;
     decision?: "approve" | "reject";
+    clientSnapshot?: Partial<WorkspaceState>;
   } | null;
 
   if (
@@ -23,6 +29,8 @@ export async function POST(
       { status: 400 }
     );
   }
+
+  hydrateSharedStateIfBehind(body.clientSnapshot);
 
   const actorId = parseMemberId(body.actorId);
   const result = resolveApproval({
@@ -38,5 +46,6 @@ export async function POST(
   return NextResponse.json({
     approval: result.approval,
     executedNow: result.executedNow,
+    workspace: sanitizeWorkspaceForMember(getWorkspace(), actorId),
   });
 }

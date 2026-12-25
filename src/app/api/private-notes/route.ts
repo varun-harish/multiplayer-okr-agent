@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseMemberId } from "@/lib/sanitize";
-import { addPrivateNote } from "@/lib/store";
+import { parseMemberId, sanitizeWorkspaceForMember } from "@/lib/sanitize";
+import { addPrivateNote, getWorkspace } from "@/lib/store";
 import { PrivateNoteCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -36,5 +36,11 @@ export async function POST(req: NextRequest) {
     category,
   });
 
-  return NextResponse.json({ note }, { status: 201 });
+  return NextResponse.json(
+    {
+      note,
+      workspace: sanitizeWorkspaceForMember(getWorkspace(), ownerUserId),
+    },
+    { status: 201 }
+  );
 }

@@ -41,6 +41,7 @@ export async function runAgentTurn(input: {
     triggerSenderId: input.triggerSenderId,
     modelUsed: result.modelUsed,
     providerMode: result.providerMode,
+    providerResponseId: result.providerResponseId,
     gateDecision: result.decision,
     confidence: result.confidence,
     reasoning: result.reasoning,

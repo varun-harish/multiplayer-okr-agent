@@ -17,6 +17,7 @@ export interface AgentTurnDecision {
   promptInjectionDetected?: boolean;
   modelUsed: string;
   providerMode: ProviderMode;
+  providerResponseId?: string;
   approvalProposal?: {
     title: string;
     summary: string;
@@ -39,7 +40,7 @@ export function getProviderStatus(): ProviderStatus {
     process.env.AMPERSAND_BASE_URL?.trim() || DEFAULT_AMPERSAND_BASE_URL;
   const model = process.env.AMPERSAND_MODEL?.trim() || DEFAULT_AMPERSAND_MODEL;
   const apiMode =
-    process.env.AMPERSAND_API_MODE?.trim() === "chat" ? "chat" : "sessions";
+    process.env.AMPERSAND_API_MODE?.trim() === "chat" ? "chat" : "responses";
 
   if (ampersandKey) {
     return {
@@ -175,36 +176,37 @@ async function callLiveModel(
   ].join("\n");
 
   let rawText = "";
+  let providerResponseId: string | undefined;
 
-  if (status.mode === "ampersand_live" && status.apiMode === "sessions") {
-    // Official humans& Ampersand Agents Sessions API (OpenAI-Beta: agents=v1)
+  if (status.mode === "ampersand_live" && status.apiMode === "responses") {
+    // Verified humans& Ampersand v0.1 Responses API (synchronous, low reasoning effort for crisp latency)
     const res = await fetch(
-      `${status.baseUrl.replace(/\/$/, "")}/beta/agents/sessions`,
+      `${status.baseUrl.replace(/\/$/, "")}/responses`,
       {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
-          "OpenAI-Beta": "agents=v1",
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          agent: {
-            model: status.model,
-            instructions: SYSTEM_INSTRUCTIONS,
-          },
-          environment: { type: "none" },
+          model: status.model,
+          instructions: SYSTEM_INSTRUCTIONS,
+          reasoning: { effort: "low" },
           input: userPrompt,
         }),
-        signal: AbortSignal.timeout(18_000),
+        signal: AbortSignal.timeout(25_000),
       }
     );
 
     if (!res.ok) {
-      throw new Error(`Ampersand Sessions API returned ${res.status}`);
+      throw new Error(`Ampersand Responses API returned ${res.status}`);
     }
 
     const payload = (await res.json()) as Record<string, unknown>;
-    rawText = extractTextFromAgentsResponse(payload);
+    if (typeof payload.id === "string") {
+      providerResponseId = payload.id;
+    }
+    rawText = extractTextFromResponsesApi(payload);
   } else {
     // Standard OpenAI-compatible /chat/completions (works with Vercel AI Gateway humansand/ampersand-v0.1 or OpenAI)
     const res = await fetch(
@@ -223,7 +225,7 @@ async function callLiveModel(
             { role: "user", content: userPrompt },
           ],
         }),
-        signal: AbortSignal.timeout(18_000),
+        signal: AbortSignal.timeout(25_000),
       }
     );
 
@@ -232,8 +234,10 @@ async function callLiveModel(
     }
 
     const payload = (await res.json()) as {
+      id?: string;
       choices?: Array<{ message?: { content?: string } }>;
     };
+    providerResponseId = payload.id;
     rawText = payload.choices?.[0]?.message?.content ?? "";
   }
 
@@ -261,6 +265,7 @@ async function callLiveModel(
     provenanceRefs: Array.isArray(parsed.provenanceRefs)
       ? parsed.provenanceRefs.filter((x): x is string => typeof x === "string")
       : undefined,
+    providerResponseId,
     approvalProposal:
       decision === "PROPOSE_HITL" && proposal?.mutation
         ? {
@@ -276,17 +281,22 @@ async function callLiveModel(
   };
 }
 
-function extractTextFromAgentsResponse(payload: Record<string, unknown>): string {
+function extractTextFromResponsesApi(payload: Record<string, unknown>): string {
   if (typeof payload.output_text === "string") return payload.output_text;
-  if (typeof payload.output === "string") return payload.output;
-  if (Array.isArray(payload.events)) {
+  if (Array.isArray(payload.output)) {
     const texts: string[] = [];
-    for (const ev of payload.events as Array<Record<string, unknown>>) {
-      if (typeof ev.content === "string") texts.push(ev.content);
-      if (typeof ev.text === "string") texts.push(ev.text);
+    for (const item of payload.output as Array<Record<string, unknown>>) {
+      if (item.type === "message" && Array.isArray(item.content)) {
+        for (const part of item.content as Array<Record<string, unknown>>) {
+          if (typeof part.text === "string") {
+            texts.push(part.text);
+          }
+        }
+      }
     }
-    if (texts.length) return texts.join("\n");
+    if (texts.length > 0) return texts.join("\n");
   }
+  if (typeof payload.output === "string") return payload.output;
   return JSON.stringify(payload);
 }
 
